@@ -45,7 +45,10 @@ class TelemetryEngine:
                     dec = deg + (minutes / 60)
                     return dec if dir in ['N', 'E'] else -dec
                 
-                return {"lat": to_dec(lat_raw, lat_dir), "lon": to_dec(lon_raw, lon_dir)}
+                return {
+                    "lat": to_dec(lat_raw, lat_dir),
+                    "lon": to_dec(lon_raw, lon_dir)
+                }
         except: return None
         return None
 
@@ -65,7 +68,11 @@ class TelemetryEngine:
 
     def process(self, node_id: str, raw: str) -> Dict:
         if node_id not in self.nodes:
-            self.nodes[node_id] = {"kf": KalmanFilter(), "last": None, "state": "init"}
+            self.nodes[node_id] = {
+                "kf": KalmanFilter(),
+                "last": None,
+                "state": "init"
+            }
         
         node = self.nodes[node_id]
         data = None

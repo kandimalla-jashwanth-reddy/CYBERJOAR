@@ -36,7 +36,10 @@ class MockIntelligenceSource:
                 "type": "OSINT",
                 "latitude": 34.0522,
                 "longitude": -118.2437,
-                "metadata": {"title": "Social Media Activity Zone", "intensity": "High"},
+                "metadata": {
+                    "title": "Social Media Activity Zone",
+                    "intensity": "High"
+                },
                 "reliability": 0.85
             }
         ]
@@ -50,7 +53,10 @@ class MockIntelligenceSource:
                 "type": "IMINT",
                 "latitude": 34.0550,
                 "longitude": -118.2480,
-                "metadata": {"sensor": "Orbital-X1", "altitude": "450km"},
+                "metadata": {
+                    "sensor": "Orbital-X1",
+                    "altitude": "450km"
+                },
                 "image_url": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=1000&auto=format&fit=crop",
                 "reliability": 0.95
             }
@@ -79,7 +85,9 @@ async def manual_ingestion(file: UploadFile = File(...)):
                 type="HUMINT",
                 latitude=e.get("lat", 0),
                 longitude=e.get("lon", 0),
-                metadata=e.get("metadata", {"notes": "Manual Entry"}),
+                metadata=e.get("metadata", {
+                    "notes": "Manual Entry"
+                }),
                 reliability=0.7
             )
             added.append(node)
@@ -105,7 +113,9 @@ async def manual_ingestion(file: UploadFile = File(...)):
             type="IMINT",
             latitude=34.0530,
             longitude=-118.2420,
-            metadata={"filename": name},
+            metadata={
+                "filename": name
+            },
             image_url=f"/static/{name}"
         ))
     intelligence_storage.extend(added)

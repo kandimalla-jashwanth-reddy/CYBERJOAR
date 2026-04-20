@@ -18,7 +18,10 @@ async def process_packet(packet: TelemetryPacket):
 
 @app.get("/health")
 async def health():
-    return {"status": "operational", "active_nodes": list(engine.nodes.keys())}
+    return {
+        "status": "operational",
+        "active_nodes": list(engine.nodes.keys())
+    }
 
 if __name__ == "__main__":
     import uvicorn
