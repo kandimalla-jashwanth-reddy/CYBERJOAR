@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strategic Fusion Dashboard - Full</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { --bg: #0d1117; --panel: #161b22; --accent: #58a6ff; --text: #c9d1d9; }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+        #map { height: 100vh; width: 100%; transition: filter 0.3s; }
+        .ui-layer { position: absolute; z-index: 1000; pointer-events: none; width: 100%; height: 100%; top: 0; left: 0; }
+        .sidebar { pointer-events: all; position: absolute; top: 20px; left: 20px; width: 320px; background: rgba(22, 27, 34, 0.95); backdrop-filter: blur(8px); border: 1px solid #30363d; border-radius: 12px; padding: 24px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+        .sidebar h1 { margin: 0 0 8px 0; font-size: 1.1rem; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; }
+        .sidebar p { font-size: 0.8rem; opacity: 0.7; margin-bottom: 24px; }
+        .upload-card { pointer-events: all; border: 2px dashed #484f58; border-radius: 8px; padding: 30px 20px; text-align: center; cursor: pointer; transition: 0.2s; }
+        .upload-card:hover { border-color: var(--accent); background: rgba(88, 166, 255, 0.05); }
+        .legend { position: absolute; bottom: 40px; right: 20px; background: var(--panel); padding: 15px; border-radius: 8px; font-size: 0.75rem; border: 1px solid #30363d; pointer-events: all; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 8px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 10px; }
+        .popup-content { color: var(--text); max-width: 280px; }
+        .popup-content img { width: 100%; border-radius: 6px; margin-top: 10px; border: 1px solid #30363d; }
+        .custom-popup .leaflet-popup-content-wrapper { background: var(--panel); border: 1px solid #30363d; border-radius: 12px; }
+        .custom-popup .leaflet-popup-tip { background: var(--panel); }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="ui-layer">
+        <div class="sidebar">
+            <h1>Strategic Fusion</h1>
+            <p>Multi-modal Intelligence Dashboard v1.0</p>
+            <div id="drop-zone" class="upload-card">
+                <b>Drop Intelligence File</b><br>
+                <span style="font-size: 0.7rem">Upload CSV, JSON or JPG</span>
+            </div>
+            <input type="file" id="file-input" style="display: none">
+            <div id="stats" style="margin-top: 20px; font-size: 0.75rem">
+                System: <span id="status-text" style="color: #3fb950">NOMINAL</span>
+            </div>
+        </div>
+        <div class="legend">
+            <div class="legend-item"><div class="dot" style="background: #58a6ff"></div> OSINT (MongoDB)</div>
+            <div class="legend-item"><div class="dot" style="background: #f85149"></div> IMINT (S3)</div>
+            <div class="legend-item"><div class="dot" style="background: #3fb950"></div> HUMINT (Manual)</div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map', { zoomControl: false }).setView([34.0522, -118.2437], 13);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; CartoDB'
+        }).addTo(map);
+
+        const markersLayer = L.layerGroup().addTo(map);
+
+        async function sync() {
+            try {
+                const res = await fetch('http://localhost:8000/map/nodes');
+                const nodes = await res.json();
+                markersLayer.clearLayers();
+                nodes.forEach(node => {
+                    const color = node.type === 'IMINT' ? '#f85149' : node.type === 'OSINT' ? '#58a6ff' : '#3fb950';
+                    const marker = L.circleMarker([node.latitude, node.longitude], {
+                        radius: 7, fillColor: color, color: "#fff", weight: 1.5, opacity: 1, fillOpacity: 0.9
+                    });
+
+                    const html = `
+                        <div class="popup-content">
+                            <div style="font-weight:bold; color: ${color}">${node.type}</div>
+                            <div style="font-size: 0.7rem; opacity: 0.6; margin-bottom: 8px">${node.source}</div>
+                            <div style="font-size: 0.85rem">${node.metadata.title || node.metadata.id || 'Active Node'}</div>
+                            <hr style="border: 0; border-top: 1px solid #30363d; margin: 8px 0">
+                            ${node.image_url ? `<img src="${node.image_url}">` : ''}
+                            <div style="font-size: 0.7rem; margin-top: 8px">Reliability: ${(node.reliability * 100).toFixed(0)}%</div>
+                        </div>
+                    `;
+
+                    marker.bindPopup(html, { className: 'custom-popup', minWidth: 260 });
+                    marker.on('mouseover', function() { this.openPopup(); });
+                    markersLayer.addLayer(marker);
+                });
+            } catch (e) { document.getElementById('status-text').innerText = 'ERROR'; }
+        }
+
+        const dz = document.getElementById('drop-zone');
+        dz.onclick = () => document.getElementById('file-input').click();
+        document.getElementById('file-input').onchange = (e) => upload(e.target.files[0]);
+
+        async function upload(file) {
+            const fd = new FormData();
+            fd.append('file', file);
+            document.getElementById('status-text').innerText = 'INGESTING...';
+            try {
+                await fetch('http://localhost:8000/ingest/manual', { method: 'POST', body: fd });
+                document.getElementById('status-text').innerText = 'NOMINAL';
+                sync();
+            } catch (e) { document.getElementById('status-text').innerText = 'FAIL'; }
+        }
+
+        sync();
+        setInterval(sync, 10000);
+    </script>
+</body>
+</html>
